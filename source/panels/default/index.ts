@@ -626,6 +626,29 @@ module.exports = Editor.Panel.define({
                 setStatus(error instanceof Error ? error.message : String(error), true);
             }
         });
+        canvas.addEventListener('contextmenu', event => {
+            if (!alignmentEnabled || !imgElement) { return; }
+            event.preventDefault();
+            event.stopPropagation();
+            if (loading || exporting || dragging || panning) { return; }
+            try {
+                const rects = readSlices();
+                const point = gridPointer(event, rects)?.point;
+                if (!point) { return; }
+                const index = rects.findIndex(rect => point.x >= rect.x && point.x < rect.x + rect.width &&
+                    point.y >= rect.y && point.y < rect.y + rect.height);
+                if (index < 0 || !anchors[index]) { return; }
+                rememberAnchorEdit();
+                anchors[index] = undefined;
+                selectedAnchor = index;
+                selectedBoundary = hoveredBoundary = null;
+                picking = true;
+                canvas.focus();
+                drawImage(false, true);
+            } catch (error) {
+                setStatus(error instanceof Error ? error.message : String(error), true);
+            }
+        });
         canvas.addEventListener('keydown', event => {
             if (event.key === 'Escape' && panning) {
                 event.preventDefault();
