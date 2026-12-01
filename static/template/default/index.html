@@ -1,0 +1,64 @@
+<div id="controls">
+    <p id="sliceRow">
+        <label for="row">行数: <input type="number" id="row" name="row" min="1" step="1" value="1"></label>
+        <label for="column">列数: <input type="number" id="column" name="column" min="1" step="1" value="1"></label>
+        <ui-button id="resetGridBtn" outline disabled>恢复均分</ui-button>
+        <ui-button id="sliceBtn" type="success" outline>切图</ui-button>
+        <ui-button id="plistBtn" type="success" outline>生成图集</ui-button>
+    </p>
+    <p id="cropRow">
+        <label for="cropTop">上: <input type="number" id="cropTop" name="cropTop" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropBottom">下: <input type="number" id="cropBottom" name="cropBottom" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropLeft">左: <input type="number" id="cropLeft" name="cropLeft" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropRight">右: <input type="number" id="cropRight" name="cropRight" step="1" value="0" aria-describedby="cropUnit"></label>
+    </p>
+    <div id="cropUnit">边距 (px)：正数裁切，负数补透明。</div>
+    <div id="gridInfo" role="status">拖动预览中的红色竖线调整列宽，横线调整行高；每格至少保留 1 px。</div>
+    <div id="alignmentControls">
+        <ui-button id="pickCenterBtn" type="success" outline disabled aria-pressed="false">点选重合点</ui-button>
+        <ui-button id="resetCenterBtn" outline disabled>恢复默认对齐</ui-button>
+        <label for="edgePadding">边缘留白: <input type="number" id="edgePadding" min="0" step="1" value="0" aria-describedby="alignmentInfo"> px</label>
+        <label title="只调整单帧尺寸，图集按实际行列紧密拼接"><input type="checkbox" id="powerOfTwo" checked>单帧二次幂尺寸</label>
+    </div>
+    <div id="alignmentInfo" role="status">设置行列后点“点选重合点”。按重合后的可见像素范围，加上四边留白计算输出大小。</div>
+</div>
+
+<div id="status" role="status">从 Cocos 资源管理器或文件管理器拖入 PNG / JPG 图片</div>
+<ui-drag-area id="previewImg" droppable="cc.ImageAsset,cc.Texture2D,cc.SpriteFrame,file" aria-label="原图与切片网格预览">
+    <canvas id="canvas" tabindex="0" aria-label="原图与切片网格，可拖动红色分割线或点选各帧重合点" aria-describedby="gridInfo alignmentInfo">拖动图片到这里</canvas>
+    <div id="zoomControls" aria-label="上方预览缩放" title="鼠标滚轮以光标位置为中心缩放，仅影响预览；按 + / - 缩放，0 恢复适应画布">
+        <output id="zoomValue" aria-label="预览缩放比例">100%</output>
+        <ui-button id="resetZoomBtn" outline disabled aria-label="重置预览缩放，适应画布">适应画布</ui-button>
+    </div>
+</ui-drag-area>
+<div id="previewPanels">
+<section id="overlapSection" aria-labelledby="overlapTitle">
+    <div id="overlapControls">
+        <span id="overlapTitle">切片重叠预览</span>
+        <label for="overlapOpacity">每帧透明度</label>
+        <input type="range" id="overlapOpacity" min="0" max="1" step="0.05" value="0.35">
+        <output id="opacityValue" for="overlapOpacity">35%</output>
+    </div>
+    <div id="overlapArea">
+        <canvas id="overlapCanvas" aria-label="按所选重合点重叠所有切片">切片对齐后显示在这里</canvas>
+    </div>
+    <div id="overlapInfo" role="status">0 帧 · 拖入图片后查看像素尺寸</div>
+</section>
+<section id="playbackSection" aria-labelledby="playbackTitle">
+    <div id="playbackControls">
+        <span id="playbackTitle">序列帧播放测试</span>
+        <label for="playbackFps">帧率 <input type="number" id="playbackFps" min="1" max="120" step="1" value="12"> FPS</label>
+        <label for="playbackOrder">播放顺序
+            <select id="playbackOrder">
+                <option value="row" selected>先从左到右，再从上到下</option>
+                <option value="column">先从上到下，再从左到右</option>
+            </select>
+        </label>
+        <ui-button id="playBtn" type="success" outline disabled aria-pressed="false">播放</ui-button>
+    </div>
+    <div id="playbackArea">
+        <canvas id="playbackCanvas" aria-label="按所选重合点循环播放切片">切片序列播放显示在这里</canvas>
+    </div>
+    <div id="playbackInfo">0 帧 · 拖入图片后播放</div>
+</section>
+</div>

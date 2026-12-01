@@ -1,0 +1,230 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    min-width: 0;
+    padding: 10px;
+    gap: 8px;
+    overflow: auto;
+}
+#controls,
+#status {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+#sliceRow,
+#cropRow,
+#alignmentControls,
+#overlapControls,
+#playbackControls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: 0;
+}
+#cropRow {
+    margin-top: 6px;
+}
+#alignmentControls {
+    margin-top: 8px;
+}
+#controls input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+#alignmentInfo,
+#gridInfo {
+    margin-top: 5px;
+    font-size: 12px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    color: var(--color-normal-fg, #aaa);
+}
+#alignmentInfo[data-error="true"] {
+    color: var(--color-danger-fill, #f57070);
+}
+#previewImg[data-picking="true"] #canvas {
+    cursor: crosshair;
+}
+#previewImg #canvas[data-grid-axis="column"] {
+    cursor: col-resize;
+}
+#previewImg #canvas[data-grid-axis="row"] {
+    cursor: row-resize;
+}
+#canvas {
+    touch-action: none;
+    user-select: none;
+}
+#canvas:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: -2px;
+}
+#controls label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+#controls input {
+    box-sizing: border-box;
+    width: 60px;
+}
+#cropUnit,
+#overlapInfo,
+#playbackInfo {
+    font-size: 12px;
+    line-height: 20px;
+    color: var(--color-normal-fg, #999);
+    overflow-wrap: anywhere;
+}
+#cropUnit {
+    margin-top: 6px;
+}
+#previewImg,
+#overlapArea,
+#playbackArea {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    min-width: 0;
+    min-height: 140px;
+    overflow: hidden;
+    justify-content: center;
+    align-items: center;
+    background-color: #292929;
+    background-image:
+        linear-gradient(45deg, #383838 25%, transparent 25%),
+        linear-gradient(-45deg, #383838 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #383838 75%),
+        linear-gradient(-45deg, transparent 75%, #383838 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+#previewImg {
+    flex: 1 0 180px;
+    border: 1px dashed rgb(0, 255, 55);
+}
+#previewImg[hoving] {
+    border-style: solid;
+}
+#zoomControls {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 5px;
+    border-radius: 3px;
+    background: rgba(35, 35, 35, 0.9);
+    color: var(--color-normal-contrast, #ddd);
+    font-size: 12px;
+    line-height: 20px;
+}
+#zoomValue {
+    min-width: 5ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+#status {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    line-height: 22px;
+}
+#status[data-error="true"],
+#playbackInfo[data-error="true"] {
+    color: var(--color-danger-fill, #f57070);
+}
+#previewPanels {
+    display: grid;
+    flex: 1 0 260px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(140px, 1fr) auto;
+    min-width: 0;
+    gap: 6px 12px;
+}
+#overlapSection,
+#playbackSection {
+    display: contents;
+}
+#overlapControls,
+#overlapArea,
+#overlapInfo {
+    grid-column: 1;
+}
+#playbackControls,
+#playbackArea,
+#playbackInfo {
+    grid-column: 2;
+}
+#overlapControls,
+#playbackControls {
+    grid-row: 1;
+    align-content: start;
+}
+#overlapArea,
+#playbackArea {
+    grid-row: 2;
+}
+#overlapInfo,
+#playbackInfo {
+    grid-row: 3;
+}
+#overlapTitle,
+#playbackTitle {
+    font-weight: 600;
+}
+#overlapOpacity {
+    flex: 1 1 100px;
+    min-width: 60px;
+    max-width: 220px;
+    margin: 0;
+}
+#opacityValue {
+    min-width: 4ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+#overlapArea,
+#playbackArea {
+    flex: 1 0 140px;
+    border: 1px solid var(--color-normal-border, #555);
+}
+#canvas,
+#overlapCanvas,
+#playbackCanvas {
+    display: block;
+    flex: 0 0 auto;
+    max-width: 100%;
+    max-height: 100%;
+}
+#playbackControls label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+}
+#playbackFps {
+    box-sizing: border-box;
+    width: 58px;
+}
+#playbackOrder {
+    width: 15em;
+    field-sizing: content;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--color-normal-contrast, #ddd);
+    background: var(--color-normal-fill-emphasis, #333);
+    border: 1px solid var(--color-normal-border, #555);
+    border-radius: 2px;
+    padding: 3px;
+}
+#playBtn {
+    min-width: 48px;
+}

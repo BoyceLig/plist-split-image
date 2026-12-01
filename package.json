@@ -1,0 +1,67 @@
+{
+    "$schema": "./@types/schema/package/index.json",
+    "package_version": 2,
+    "name": "plist-split-image",
+    "version": "2.0.0",
+    "author": "Boyce Lig",
+    "editor": ">=3.8.3",
+    "scripts": {
+        "preinstall": "node ./scripts/preinstall.js",
+        "build": "tsc",
+        "test": "node --test"
+    },
+    "description": "i18n:plist-split-image.description",
+    "main": "./dist/main.js",
+    "dependencies": {
+        "fs-extra": "^10.0.0"
+    },
+    "devDependencies": {
+        "@cocos/creator-types": "^3.8.3",
+        "@types/fs-extra": "^9.0.5",
+        "@types/node": "^18.17.1",
+        "typescript": "5.8.2"
+    },
+    "panels": {
+        "default": {
+            "title": "plist-split-image",
+            "type": "dockable",
+            "main": "dist/panels/default",
+            "size": {
+                "min-width": 360,
+                "min-height": 320,
+                "width": 1024,
+                "height": 800
+            }
+        }
+    },
+    "contributions": {
+        "menu": [
+            {
+                "path": "Extension",
+                "label": "plist-split-image",
+                "message": "open-panel"
+            }
+        ],
+        "messages": {
+            "open-panel": {
+                "methods": [
+                    "openPanel"
+                ]
+            },
+            "drop-asset": {
+                "methods": [
+                    "default.dropAsset"
+                ]
+            }
+        }
+    },
+    "license": "PolyForm-Noncommercial-1.0.0",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/BoyceLig/plist-split-image.git"
+    },
+    "homepage": "https://github.com/BoyceLig/plist-split-image#readme",
+    "bugs": {
+        "url": "https://github.com/BoyceLig/plist-split-image/issues"
+    }
+}
