@@ -5,7 +5,7 @@ import { computeSlices, computeAtlasLayout, gridLines, moveGridBoundary, hitGrid
     CropMargin, GridLines, GridBoundary, SliceRect } from './slice-grid';
 import { createPlist } from './atlas';
 import { drawOverview, drawOverlap, drawFrame, drawSlicePixels, overviewSourcePoint,
-    overviewTransform, zoomOverviewAt, OverviewView } from './slice-preview';
+    overviewTransform, zoomOverviewAt, panOverviewBy, OverviewView } from './slice-preview';
 import { FramePlayer, orderSlices } from './slice-playback';
 import { computeAlignment, findContentBounds, validateCanvasSize, FrameAnchor, RenderSlice, ContentBounds } from './slice-alignment';
 
@@ -99,6 +99,7 @@ module.exports = Editor.Panel.define({
         let contentKey = '';
         let contentBounds: (ContentBounds | null)[] = [];
         let overviewView: OverviewView = { zoom: 1, offsetX: 0, offsetY: 0 };
+        let panning: { pointerId: number; startX: number; startY: number; view: OverviewView } | null = null;
         const canvas = this.$.canvas! as HTMLCanvasElement;
         const overlapCanvas = this.$.overlapCanvas! as HTMLCanvasElement;
         const playbackCanvas = this.$.playbackCanvas! as HTMLCanvasElement;
@@ -153,7 +154,7 @@ module.exports = Editor.Panel.define({
         };
         const updateOverviewControls = () => {
             this.$.zoomValue!.textContent = `${Math.round(overviewView.zoom * 100)}%`;
-            (this.$.resetZoomBtn! as HTMLElement & { disabled: boolean }).disabled = !imgElement || loading || exporting || !!dragging ||
+            (this.$.resetZoomBtn! as HTMLElement & { disabled: boolean }).disabled = !imgElement || loading || exporting || !!dragging || !!panning ||
                 overviewView.zoom === 1 && overviewView.offsetX === 0 && overviewView.offsetY === 0;
         };
         const updateExportButtons = () => {
@@ -166,14 +167,14 @@ module.exports = Editor.Panel.define({
                 }
             } catch { valid = false; /* Invalid settings are explained by drawImage. */ }
             for (const key of ['sliceBtn', 'plistBtn'] as const) {
-                (this.$[key]! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !imgElement || !valid;
+                (this.$[key]! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !imgElement || !valid;
             }
             for (const key of ['row', 'column', 'cropTop', 'cropBottom', 'cropLeft', 'cropRight', 'powerOfTwo', 'edgePadding'] as const) {
-                (this.$[key]! as HTMLInputElement).disabled = loading || exporting || !!dragging;
+                (this.$[key]! as HTMLInputElement).disabled = loading || exporting || !!dragging || !!panning;
             }
-            (this.$.pickCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !imgElement;
-            (this.$.resetCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !alignmentEnabled;
-            (this.$.resetGridBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !imgElement ||
+            (this.$.pickCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !imgElement;
+            (this.$.resetCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !alignmentEnabled;
+            (this.$.resetGridBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !imgElement ||
                 (!customGrid.columns && !customGrid.rows);
             updateOverviewControls();
         };
@@ -337,7 +338,7 @@ module.exports = Editor.Panel.define({
         };
 
         const resetOverview = () => {
-            if (!imgElement || loading || exporting || dragging) { return; }
+            if (!imgElement || loading || exporting || dragging || panning) { return; }
             overviewView = { zoom: 1, offsetX: 0, offsetY: 0 };
             hoveredBoundary = null;
             redrawGrid();
@@ -347,7 +348,7 @@ module.exports = Editor.Panel.define({
             if (!imgElement) { return; }
             event.preventDefault();
             event.stopPropagation();
-            if (loading || exporting || dragging || !event.deltaY) { return; }
+            if (loading || exporting || dragging || panning || !event.deltaY) { return; }
             let rects: SliceRect[];
             try { rects = readSlices(); } catch { return; }
             const bounds = canvas.getBoundingClientRect();
@@ -361,6 +362,24 @@ module.exports = Editor.Panel.define({
             hoveredBoundary = gridPointer(event, rects)?.hit || null;
             redrawGrid();
         }, { passive: false });
+
+        const updateOverviewPan = (event: { clientX: number; clientY: number }) => {
+            if (!panning) { return; }
+            const bounds = canvas.getBoundingClientRect();
+            overviewView = panOverviewBy(bounds.width, bounds.height, panning.view,
+                event.clientX - panning.startX, event.clientY - panning.startY);
+            redrawGrid();
+        };
+        const finishOverviewPan = (cancel = false) => {
+            if (!panning) { return; }
+            const pan = panning;
+            panning = null;
+            if (cancel) { overviewView = pan.view; }
+            canvas.setAttribute('data-panning', 'false');
+            if (canvas.hasPointerCapture(pan.pointerId)) { canvas.releasePointerCapture(pan.pointerId); }
+            redrawGrid();
+            updateExportButtons();
+        };
 
         const applyBoundary = (boundary: GridBoundary, position: number) => {
             const previous = readSlices();
@@ -389,7 +408,7 @@ module.exports = Editor.Panel.define({
         };
 
         this.$.resetGridBtn!.onclick = () => {
-            if (loading || exporting || dragging || !imgElement) { return; }
+            if (loading || exporting || dragging || panning || !imgElement) { return; }
             const previous = readSlices();
             customGrid = {};
             const next = readSlices();
@@ -400,7 +419,20 @@ module.exports = Editor.Panel.define({
         };
 
         canvas.addEventListener('pointerdown', event => {
-            if (event.button !== 0 || loading || exporting || !imgElement) { return; }
+            if (event.button === 1) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (loading || exporting || dragging || panning || !imgElement) { return; }
+                panning = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, view: { ...overviewView } };
+                hoveredBoundary = null;
+                canvas.setAttribute('data-panning', 'true');
+                canvas.setPointerCapture(event.pointerId);
+                canvas.focus();
+                redrawGrid();
+                updateExportButtons();
+                return;
+            }
+            if (event.button !== 0 || loading || exporting || dragging || panning || !imgElement) { return; }
             let rects: SliceRect[];
             try { rects = readSlices(); } catch { return; }
             const location = gridPointer(event, rects);
@@ -427,6 +459,13 @@ module.exports = Editor.Panel.define({
         });
         canvas.addEventListener('pointermove', event => {
             if (loading || exporting || !imgElement) { return; }
+            if (panning) {
+                if (panning.pointerId !== event.pointerId) { return; }
+                event.preventDefault();
+                if (!(event.buttons & 4)) { finishOverviewPan(); return; }
+                updateOverviewPan(event);
+                return;
+            }
             let rects: SliceRect[];
             try { rects = readSlices(); } catch { return; }
             const location = gridPointer(event, rects);
@@ -443,15 +482,29 @@ module.exports = Editor.Panel.define({
             }
         });
         canvas.addEventListener('pointerup', event => {
+            if (panning?.pointerId === event.pointerId) {
+                updateOverviewPan(event);
+                finishOverviewPan();
+                return;
+            }
             if (!dragging || dragging.pointerId !== event.pointerId) { return; }
             const location = gridPointer(event, readSlices());
             if (location) { applyBoundary(dragging.boundary, dragging.boundary.axis === 'column' ? location.point.x : location.point.y); }
             finishBoundaryDrag();
         });
-        canvas.addEventListener('pointercancel', () => finishBoundaryDrag(true));
-        canvas.addEventListener('lostpointercapture', () => finishBoundaryDrag());
+        canvas.addEventListener('pointercancel', event => {
+            if (panning?.pointerId === event.pointerId) { finishOverviewPan(true); }
+            if (dragging?.pointerId === event.pointerId) { finishBoundaryDrag(true); }
+        });
+        canvas.addEventListener('lostpointercapture', event => {
+            if (panning?.pointerId === event.pointerId) { finishOverviewPan(); }
+            if (dragging?.pointerId === event.pointerId) { finishBoundaryDrag(); }
+        });
+        canvas.addEventListener('auxclick', event => {
+            if (event.button === 1) { event.preventDefault(); event.stopPropagation(); }
+        });
         canvas.addEventListener('pointerleave', () => {
-            if (!dragging && hoveredBoundary) { hoveredBoundary = null; redrawGrid(); }
+            if (!dragging && !panning && hoveredBoundary) { hoveredBoundary = null; redrawGrid(); }
         });
 
         const exportContext = (width: number, height: number) => {
@@ -483,13 +536,13 @@ module.exports = Editor.Panel.define({
         });
 
         this.$.pickCenterBtn!.onclick = () => {
-            if (loading || exporting || !imgElement) { return; }
+            if (loading || exporting || dragging || panning || !imgElement) { return; }
             alignmentEnabled = true;
             picking = !picking;
             drawImage(false, true);
         };
         this.$.resetCenterBtn!.onclick = () => {
-            if (loading || exporting) { return; }
+            if (loading || exporting || dragging || panning) { return; }
             alignmentEnabled = false;
             picking = false;
             anchors = [];
@@ -497,6 +550,7 @@ module.exports = Editor.Panel.define({
             drawImage(true, true);
         };
         canvas.addEventListener('click', event => {
+            if (event.button !== 0 || panning) { return; }
             if (suppressGridClick) { suppressGridClick = false; return; }
             if (!picking || loading || exporting || !imgElement) { return; }
             try {
@@ -524,12 +578,18 @@ module.exports = Editor.Panel.define({
             }
         });
         canvas.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && panning) {
+                event.preventDefault();
+                event.stopPropagation();
+                finishOverviewPan(true);
+                return;
+            }
             if (event.key === 'Escape' && dragging) {
                 event.preventDefault();
                 finishBoundaryDrag(true);
                 return;
             }
-            if (loading || exporting || dragging) { return; }
+            if (loading || exporting || dragging || panning) { return; }
             if (!event.ctrlKey && !event.metaKey && ['+', '=', '-', '0'].includes(event.key)) {
                 event.preventDefault();
                 event.stopPropagation();
@@ -661,6 +721,7 @@ module.exports = Editor.Panel.define({
                 return;
             }
             finishBoundaryDrag(true);
+            finishOverviewPan(true);
             const currentLoadId = ++loadId;
             loading = true;
             updateExportButtons();
@@ -784,6 +845,10 @@ module.exports = Editor.Panel.define({
             const drag = dragging;
             dragging = null;
             if (drag && canvas.hasPointerCapture(drag.pointerId)) { canvas.releasePointerCapture(drag.pointerId); }
+            const pan = panning;
+            panning = null;
+            canvas.setAttribute('data-panning', 'false');
+            if (pan && canvas.hasPointerCapture(pan.pointerId)) { canvas.releasePointerCapture(pan.pointerId); }
             observer.disconnect();
             window.removeEventListener('resize', resize);
             loadId++;

@@ -11,6 +11,13 @@ export interface OverviewView {
 
 const fittedView: OverviewView = { zoom: 1, offsetX: 0, offsetY: 0 };
 
+/** Move only the preview, using deltas in the same coordinate space as width and height. */
+export function panOverviewBy(width: number, height: number, view: OverviewView,
+    deltaX: number, deltaY: number): OverviewView {
+    if (![width, height, deltaX, deltaY].every(Number.isFinite) || width <= 0 || height <= 0) { return view; }
+    return { ...view, offsetX: view.offsetX + deltaX / width, offsetY: view.offsetY + deltaY / height };
+}
+
 export function overviewTransform(width: number, height: number, layout: AtlasLayout, view: OverviewView = fittedView) {
     const scale = Math.min(width / layout.width, height / layout.height) * view.zoom;
     return {

@@ -17,7 +17,7 @@ A Cocos Creator editor extension for slicing PNG / JPG sprite sheets, aligning a
 - Drag red dividers to adjust individual column widths and row heights; fine-tune with arrow keys or restore equal spacing.
 - Pick a matching alignment point in each frame. Trim transparent margins and align visible content without forcing the point to the center.
 - Set edge padding and optionally use power-of-two frame sizes. Keep the final atlas tightly packed to its actual rows and columns.
-- Zoom the upper preview with the mouse wheel while keeping its canvas size fixed for accurate point selection.
+- Zoom with the mouse wheel and pan by holding the middle mouse button in the fixed-size upper preview.
 - Compare overlapping frames and play the animation side by side, with adjustable opacity, frame rate, and playback order.
 - Export individual PNG frames or an `_aligned.png` texture with a matching `.plist`. Preserve the source image, save beside it, and refresh Cocos assets.
 
@@ -69,7 +69,7 @@ Choose **点选重合点**, then click the same feature in every frame, in any o
 
 ![Zoom the source image without resizing the preview canvas](docs/screenshots/03-zoom.png)
 
-Wheel up to zoom in and down to zoom out, from **10% to 3200%**, anchored near the cursor. Content outside the viewport is clipped. Click **适应画布** to reset. The lower previews and exported pixels are independent of the upper zoom level.
+Wheel up to zoom in and down to zoom out, from **10% to 3200%**, anchored near the cursor. Content outside the viewport is clipped. Hold the middle mouse button and drag to pan. Press Esc during a pan to cancel it, or click **适应画布** to reset zoom and position. The lower previews and exported pixels are independent of the upper zoom level.
 
 ### Export and playback
 
@@ -108,6 +108,7 @@ Padding and power-of-two options apply to custom reference-point alignment; ordi
 | Selected point / divider | Arrow keys: 1 px; Shift + Arrow keys: 10 px |
 | Dragging a divider | Esc: cancel the current drag |
 | Upper preview focused | + / -: zoom; 0: fit |
+| Middle mouse button held | Drag to pan; Esc cancels the current pan |
 | Reset equal cells | Click 恢复均分 |
 | Clear custom alignment | Click 恢复默认对齐 |
 
