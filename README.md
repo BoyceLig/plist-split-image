@@ -63,7 +63,7 @@ Vertical dividers change column widths; horizontal dividers change row heights. 
 
 ![Align six reference points and set transparent padding](docs/screenshots/02-alignment.png)
 
-Choose **点选重合点**, then click the same feature in every frame, in any order. The first pass ends automatically when all frames have points. Choose **调整重合点** to keep adjusting points until you click **结束点选**. Export is enabled once every frame has a point. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
+Choose **点选重合点**, then click the same feature in every frame, in any order. The first pass ends automatically when all frames have points. Choose **调整重合点** to keep adjusting points until you click **结束点选**. Export is enabled once every frame has a point. With the upper preview focused, Ctrl+Z undoes point placement, relocation, arrow-key nudges, and restoring default alignment. Loading another image or changing rows, columns, crop margins, or dividers clears point history; zooming and panning preserve it. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
 
 ### Fixed-canvas zoom
 
@@ -106,6 +106,7 @@ Padding and power-of-two options apply to custom reference-point alignment; ordi
 | Context | Action |
 | --- | --- |
 | Selected point / divider | Arrow keys: 1 px; Shift + Arrow keys: 10 px |
+| Upper preview focused | Ctrl+Z: undo the last point edit |
 | Dragging a divider | Esc: cancel the current drag |
 | Upper preview focused | + / -: zoom; 0: fit |
 | Middle mouse button held | Drag to pan; Esc cancels the current pan |

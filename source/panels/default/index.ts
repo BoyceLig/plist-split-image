@@ -86,6 +86,17 @@ module.exports = Editor.Panel.define({
         let picking = false;
         let continuousPicking = false;
         let selectedAnchor = -1;
+        const anchorUndo: {
+            anchors: (FrameAnchor | undefined)[];
+            alignmentEnabled: boolean; picking: boolean; continuousPicking: boolean; selectedAnchor: number;
+        }[] = [];
+        const rememberAnchorEdit = () => {
+            anchorUndo.push({
+                anchors: anchors.map(point => point ? { ...point } : undefined),
+                alignmentEnabled, picking, continuousPicking, selectedAnchor,
+            });
+            if (anchorUndo.length > 100) { anchorUndo.shift(); }
+        };
         let gridSettingsKey = '';
         let customGrid: Partial<GridLines> = {};
         let selectedBoundary: GridBoundary | null = null;
@@ -207,6 +218,7 @@ module.exports = Editor.Panel.define({
             const rects = computeSlices(imgNativeWidth, imgNativeHeight, rows, columns, crop, sameSettings ? customGrid : {});
             if (!sameSettings) {
                 if (gridSettingsKey) {
+                    anchorUndo.length = 0;
                     anchors = [];
                     selectedAnchor = -1;
                     picking = alignmentEnabled;
@@ -316,6 +328,21 @@ module.exports = Editor.Panel.define({
             }
         };
 
+        const undoAnchorEdit = () => {
+            // Validate the current grid first; readSlices clears history when its geometry changes.
+            try { readSlices(); } catch { return; }
+            const previous = anchorUndo.pop();
+            if (!previous) { return; }
+            anchors = previous.anchors;
+            alignmentEnabled = previous.alignmentEnabled;
+            picking = previous.picking;
+            continuousPicking = previous.continuousPicking;
+            selectedAnchor = previous.selectedAnchor;
+            selectedBoundary = hoveredBoundary = null;
+            canvas.focus();
+            drawImage(false, true);
+        };
+
         const redrawGrid = () => {
             if (!imgElement) { return; }
             let rects: SliceRect[];
@@ -388,6 +415,7 @@ module.exports = Editor.Panel.define({
             const previous = readSlices();
             const nextLines = moveGridBoundary(previous, boundary, position);
             if (JSON.stringify(nextLines) === JSON.stringify(gridLines(previous))) { return; }
+            if (!dragging) { anchorUndo.length = 0; }
             customGrid = nextLines;
             const next = readSlices();
             anchors = rebaseSlicePoints(dragging?.rects || previous, next, dragging?.anchors || anchors);
@@ -403,8 +431,10 @@ module.exports = Editor.Panel.define({
                 customGrid = drag.lines;
                 anchors = drag.anchors;
                 picking = drag.picking;
-            } else if (alignmentEnabled && readSlices().some((_, index) => !anchors[index])) {
-                picking = true;
+            } else {
+                const rects = readSlices();
+                if (JSON.stringify(gridLines(rects)) !== JSON.stringify(gridLines(drag.rects))) { anchorUndo.length = 0; }
+                if (alignmentEnabled && rects.some((_, index) => !anchors[index])) { picking = true; }
             }
             if (canvas.hasPointerCapture(drag.pointerId)) { canvas.releasePointerCapture(drag.pointerId); }
             drawImage(false, true);
@@ -415,6 +445,7 @@ module.exports = Editor.Panel.define({
             const previous = readSlices();
             customGrid = {};
             const next = readSlices();
+            if (JSON.stringify(gridLines(previous)) !== JSON.stringify(gridLines(next))) { anchorUndo.length = 0; }
             anchors = rebaseSlicePoints(previous, next, anchors);
             selectedBoundary = hoveredBoundary = null;
             if (alignmentEnabled && next.some((_, index) => !anchors[index])) { picking = true; }
@@ -549,15 +580,18 @@ module.exports = Editor.Panel.define({
             alignmentEnabled = true;
             picking = beginPicking;
             drawImage(false, true);
+            canvas.focus();
         };
         this.$.resetCenterBtn!.onclick = () => {
             if (loading || exporting || dragging || panning) { return; }
+            if (anchors.some(point => point)) { rememberAnchorEdit(); }
             alignmentEnabled = false;
             picking = false;
             continuousPicking = false;
             anchors = [];
             selectedAnchor = -1;
             drawImage(true, true);
+            canvas.focus();
         };
         canvas.addEventListener('click', event => {
             if (event.button !== 0 || panning) { return; }
@@ -575,10 +609,15 @@ module.exports = Editor.Panel.define({
                     point.y >= rect.y && point.y < rect.y + rect.height);
                 if (index < 0) { return; }
                 const rect = rects[index];
-                anchors[index] = {
+                const next = {
                     x: Math.max(0, Math.min(rect.width, Math.round(point.x - rect.x))),
                     y: Math.max(0, Math.min(rect.height, Math.round(point.y - rect.y))),
                 };
+                const previous = anchors[index];
+                if (!previous || previous.x !== next.x || previous.y !== next.y) {
+                    rememberAnchorEdit();
+                    anchors[index] = next;
+                }
                 selectedAnchor = index;
                 if (!continuousPicking && rects.every((_, frame) => anchors[frame])) { picking = false; }
                 canvas.focus();
@@ -597,6 +636,12 @@ module.exports = Editor.Panel.define({
             if (event.key === 'Escape' && dragging) {
                 event.preventDefault();
                 finishBoundaryDrag(true);
+                return;
+            }
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'z') {
+                event.preventDefault();
+                event.stopPropagation();
+                if (!loading && !exporting && !dragging && !panning && imgElement) { undoAnchorEdit(); }
                 return;
             }
             if (loading || exporting || dragging || panning) { return; }
@@ -641,10 +686,13 @@ module.exports = Editor.Panel.define({
             const rect = readSlices()[selectedAnchor];
             const point = anchors[selectedAnchor]!;
             const step = event.shiftKey ? 10 : 1;
-            anchors[selectedAnchor] = {
+            const next = {
                 x: Math.max(0, Math.min(rect.width, point.x + delta[0] * step)),
                 y: Math.max(0, Math.min(rect.height, point.y + delta[1] * step)),
             };
+            if (next.x === point.x && next.y === point.y) { return; }
+            rememberAnchorEdit();
+            anchors[selectedAnchor] = next;
             drawImage(false, true);
         });
         this.$.powerOfTwo!.addEventListener('change', () => drawImage(false, true));
@@ -769,6 +817,7 @@ module.exports = Editor.Panel.define({
                 filePath = dirname(imagePath);
                 fileName = basename(imagePath, extname(imagePath));
                 textureFileName = basename(imagePath);
+                anchorUndo.length = 0;
                 anchors = [];
                 alignmentEnabled = false;
                 picking = false;

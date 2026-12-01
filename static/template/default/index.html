@@ -25,7 +25,7 @@
 
 <div id="status" role="status">从 Cocos 资源管理器或文件管理器拖入 PNG / JPG 图片</div>
 <ui-drag-area id="previewImg" droppable="cc.ImageAsset,cc.Texture2D,cc.SpriteFrame,file" aria-label="原图与切片网格预览">
-    <canvas id="canvas" tabindex="0" aria-label="原图与切片网格，可拖动红色分割线、点选重合点或按住鼠标中键平移视图" aria-describedby="gridInfo alignmentInfo">拖动图片到这里</canvas>
+    <canvas id="canvas" tabindex="0" title="左键点选；Ctrl+Z 撤销；滚轮缩放，中键拖动平移" aria-label="原图与切片网格，可拖动分割线、点选重合点、中键平移，Ctrl+Z 撤销选点" aria-describedby="gridInfo alignmentInfo">拖动图片到这里</canvas>
     <div id="zoomControls" aria-label="上方预览缩放" title="滚轮缩放，中键拖动平移，仅影响预览；按 + / - 缩放，0 恢复适应画布">
         <output id="zoomValue" aria-label="预览缩放比例">100%</output>
         <ui-button id="resetZoomBtn" outline disabled aria-label="重置预览缩放，适应画布">适应画布</ui-button>
