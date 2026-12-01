@@ -63,7 +63,7 @@ Vertical dividers change column widths; horizontal dividers change row heights. 
 
 ![Align six reference points and set transparent padding](docs/screenshots/02-alignment.png)
 
-Choose **点选重合点**, then click the same feature in every frame, in any order. Export is enabled after all frames have points. Re-enter point selection to make corrections. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
+Choose **点选重合点**, then click the same feature in every frame, in any order. The first pass ends automatically when all frames have points. Choose **调整重合点** to keep adjusting points until you click **结束点选**. Export is enabled once every frame has a point. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
 
 ### Fixed-canvas zoom
 

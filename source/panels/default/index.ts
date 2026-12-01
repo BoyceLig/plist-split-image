@@ -84,6 +84,7 @@ module.exports = Editor.Panel.define({
         let anchors: (FrameAnchor | undefined)[] = [];
         let alignmentEnabled = false;
         let picking = false;
+        let continuousPicking = false;
         let selectedAnchor = -1;
         let gridSettingsKey = '';
         let customGrid: Partial<GridLines> = {};
@@ -209,6 +210,7 @@ module.exports = Editor.Panel.define({
                     anchors = [];
                     selectedAnchor = -1;
                     picking = alignmentEnabled;
+                    continuousPicking = false;
                 }
                 customGrid = {};
                 selectedBoundary = hoveredBoundary = null;
@@ -250,8 +252,9 @@ module.exports = Editor.Panel.define({
             const selected = rects[selectedAnchor];
             const point = anchors[selectedAnchor];
             const selection = selected && point ? ` · 第 ${selected.row + 1} 行第 ${selected.col + 1} 列选点 (${point.x}, ${point.y})，方向键可微调` : '';
+            const completed = picking && continuousPicking ? '，正在持续调整；完成后点击“结束点选”' : '，可导出或重新点选修正';
             this.$.alignmentInfo!.textContent = layout
-                ? `已点 ${count} / ${rects.length} 帧${next ? `，请点第 ${next.row + 1} 行第 ${next.col + 1} 列；未点完不能导出` : '，可导出或重新点选修正'} · 内容 ${layout.contentWidth} × ${layout.contentHeight} px · 每帧 ${layout.frameWidth} × ${layout.frameHeight} px · 实际留白 左${layout.padding.left} 右${layout.padding.right} 上${layout.padding.top} 下${layout.padding.bottom} px · 重合点 (${layout.anchor.x}, ${layout.anchor.y}) · 图集 ${layout.textureWidth} × ${layout.textureHeight} px${selection}`
+                ? `已点 ${count} / ${rects.length} 帧${next ? `，请点第 ${next.row + 1} 行第 ${next.col + 1} 列；未点完不能导出` : completed} · 内容 ${layout.contentWidth} × ${layout.contentHeight} px · 每帧 ${layout.frameWidth} × ${layout.frameHeight} px · 实际留白 左${layout.padding.left} 右${layout.padding.right} 上${layout.padding.top} 下${layout.padding.bottom} px · 重合点 (${layout.anchor.x}, ${layout.anchor.y}) · 图集 ${layout.textureWidth} × ${layout.textureHeight} px${selection}`
                 : '设置行列后点“点选重合点”，在每格的相同部位各点一次。按可见像素收紧边界，再添加边缘留白；改变行列或边距会清除选点。';
             this.$.alignmentInfo!.setAttribute('data-error', 'false');
         };
@@ -537,14 +540,21 @@ module.exports = Editor.Panel.define({
 
         this.$.pickCenterBtn!.onclick = () => {
             if (loading || exporting || dragging || panning || !imgElement) { return; }
+            const beginPicking = !picking;
+            continuousPicking = false;
+            if (beginPicking) {
+                try { continuousPicking = readSlices().every((_, index) => anchors[index]); }
+                catch { /* drawImage keeps grid validation visible. */ }
+            }
             alignmentEnabled = true;
-            picking = !picking;
+            picking = beginPicking;
             drawImage(false, true);
         };
         this.$.resetCenterBtn!.onclick = () => {
             if (loading || exporting || dragging || panning) { return; }
             alignmentEnabled = false;
             picking = false;
+            continuousPicking = false;
             anchors = [];
             selectedAnchor = -1;
             drawImage(true, true);
@@ -570,7 +580,7 @@ module.exports = Editor.Panel.define({
                     y: Math.max(0, Math.min(rect.height, Math.round(point.y - rect.y))),
                 };
                 selectedAnchor = index;
-                if (rects.every((_, frame) => anchors[frame])) { picking = false; }
+                if (!continuousPicking && rects.every((_, frame) => anchors[frame])) { picking = false; }
                 canvas.focus();
                 drawImage(false, true);
             } catch (error) {
@@ -762,6 +772,7 @@ module.exports = Editor.Panel.define({
                 anchors = [];
                 alignmentEnabled = false;
                 picking = false;
+                continuousPicking = false;
                 selectedAnchor = -1;
                 gridSettingsKey = '';
                 customGrid = {};
