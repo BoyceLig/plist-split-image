@@ -9,6 +9,7 @@ import { drawOverview, drawOverlap, drawFrame, drawSlicePixels, overviewSourcePo
 import { FramePlayer, orderSlices } from './slice-playback';
 import { computeAlignment, findContentBounds, validateCanvasSize, FrameAnchor, RenderSlice, ContentBounds } from './slice-alignment';
 import { t, LocalizedError, errorMessage, translateElement, getLanguage, getLanguagePreference, setLanguagePreference, languageStorageKey } from './i18n';
+import { panelOptionNames, loadPanelOptions, savePanelOptions, sanitizePanelOptions } from './settings';
 
 const imageLoaders = new WeakMap<object, (info?: DragInfo | null, file?: File) => Promise<void>>();
 const panelCleanups = new WeakMap<object, () => void>();
@@ -80,7 +81,32 @@ module.exports = Editor.Panel.define({
         },
     },
     ready() {
-        try { setLanguagePreference(localStorage.getItem(languageStorageKey) || 'auto'); }
+        let optionStorage: Storage | undefined;
+        try { optionStorage = localStorage; } catch { /* The panel also works with browser storage disabled. */ }
+        const optionsProject = Editor.Project.path;
+        let savedOptions = loadPanelOptions(optionStorage, optionsProject);
+        for (const name of panelOptionNames) {
+            const control = this.$[name]! as HTMLInputElement | HTMLSelectElement;
+            if (name === 'powerOfTwo') { (control as HTMLInputElement).checked = savedOptions.powerOfTwo; }
+            else { control.value = String(savedOptions[name]); }
+        }
+        this.$.opacityValue!.textContent = `${Math.round(savedOptions.overlapOpacity * 100)}%`;
+        const rememberOptions = () => {
+            const values: Record<string, unknown> = {};
+            for (const name of panelOptionNames) {
+                const control = this.$[name]! as HTMLInputElement | HTMLSelectElement;
+                values[name] = name === 'powerOfTwo' ? (control as HTMLInputElement).checked
+                    : name === 'playbackOrder' ? control.value
+                    : control.value.trim() === '' ? undefined : Number(control.value);
+            }
+            savedOptions = sanitizePanelOptions(values, savedOptions);
+            savePanelOptions(optionStorage, optionsProject, savedOptions);
+        };
+        for (const name of panelOptionNames) {
+            this.$[name]!.addEventListener('input', rememberOptions);
+            this.$[name]!.addEventListener('change', rememberOptions);
+        }
+        try { setLanguagePreference(optionStorage?.getItem(languageStorageKey) || 'auto'); }
         catch { setLanguagePreference('auto'); }
         const languageSelect = this.$.language! as HTMLSelectElement;
         languageSelect.value = getLanguagePreference();
@@ -154,6 +180,7 @@ module.exports = Editor.Panel.define({
             request: callback => requestAnimationFrame(callback),
             cancel: id => cancelAnimationFrame(id),
         });
+        player.setFps(savedOptions.playbackFps);
 
         const readCrop = (): CropMargin => {
             const parse = (element?: HTMLInputElement) => {
@@ -952,7 +979,7 @@ module.exports = Editor.Panel.define({
         };
         languageSelect.addEventListener('change', () => {
             setLanguagePreference(languageSelect.value);
-            try { localStorage.setItem(languageStorageKey, getLanguagePreference()); }
+            try { optionStorage?.setItem(languageStorageKey, getLanguagePreference()); }
             catch { /* Language switching also works when browser storage is unavailable. */ }
             refreshLanguage();
         });
@@ -966,6 +993,7 @@ module.exports = Editor.Panel.define({
         observer.observe(this.$.playbackArea!);
         window.addEventListener('resize', resize);
         panelCleanups.set(this, () => {
+            rememberOptions();
             player.pause();
             if (gridDrawHandle !== null) { cancelAnimationFrame(gridDrawHandle); gridDrawHandle = null; }
             const drag = dragging;

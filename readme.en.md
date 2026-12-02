@@ -55,6 +55,14 @@ The **Language** dropdown at the top defaults to **Follow Cocos**: Simplified an
 
 Buttons, tooltips, preview information, validation errors and export messages use the existing `i18n/zh.js` and `i18n/en.js` dictionaries. Switching languages preserves the loaded image, grid, alignment points, undo history, zoom, pan and playback state.
 
+## Remember panel options
+
+Rows, columns, all four crop margins, edge padding, power-of-two frame sizes, playback order, FPS and per-frame opacity are saved automatically in the panel browser's `localStorage`. Reopening starts with the last valid values, even before an image is loaded; the restored FPS is also applied to the player. Blank or invalid intermediate edits do not overwrite the last valid value.
+
+These options are stored as a small JSON record for each Cocos project, under a key beginning with `plist-split-image.options.v1:`. The language selector keeps its existing `plist-split-image.language` preference. The extension does not write these preferences into project files or Cocos Profile settings, and does not clear them on exit. They remain until this browser storage is cleared. In the panel's developer tools, see **Application → Local Storage** to inspect them.
+
+Image files, image paths, pixel data, picked alignment points, custom dividers and preview view state are not stored. Reopen the panel and drop an image to continue with the retained options.
+
 ## Screenshots and controls
 
 Screenshots show the actual panel code running in a standalone preview host. Cocos window borders and native button styling may differ. The artwork is for demonstration and is not licensed as a reusable art asset.
