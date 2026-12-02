@@ -61,8 +61,8 @@ test('atlas has no trailing POT expansion even with non-POT row and column count
     assert.equal(layout.gridHeight, 6144);
     assert.equal(layout.textureWidth, layout.gridWidth);
     assert.equal(layout.textureHeight, layout.gridHeight);
-    assert.throws(() => computeAlignment(rects, [{x: -1, y: 1}]), /超出/);
-    assert.throws(() => computeAlignment([{row: 0, col: 0, x: 0, y: 0, width: 20000, height: 10}], []), /图片过大/);
+    assert.throws(() => computeAlignment(rects, [{x: -1, y: 1}]), {key: 'error_point_bounds'});
+    assert.throws(() => computeAlignment([{row: 0, col: 0, x: 0, y: 0, width: 20000, height: 10}], []), {key: 'error_canvas_size'});
 });
 
 test('visible union trims old transparent margins and applies exactly the requested four-sided padding', () => {
@@ -99,8 +99,8 @@ test('POT chooses the nearest feasible size and can decrease padding without los
     assert.deepEqual(pot.padding, {left: 2, right: 2, top: 0, bottom: 1});
     const larger = computeAlignment(rect, [{x: 10, y: 22}], true, 7, bounds);
     assert.deepEqual([larger.frameWidth, larger.frameHeight], [32, 32]);
-    assert.throws(() => computeAlignment(rect, [], false, -1, bounds), /边缘留白/);
-    assert.throws(() => computeAlignment(rect, [], false, 0.5, bounds), /边缘留白/);
+    assert.throws(() => computeAlignment(rect, [], false, -1, bounds), {key: 'error_padding'});
+    assert.throws(() => computeAlignment(rect, [], false, 0.5, bounds), {key: 'error_padding'});
 });
 
 test('alpha scan includes faint edge pixels, ignores invisible RGB, and keeps empty cells empty', () => {

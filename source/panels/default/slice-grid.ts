@@ -1,3 +1,5 @@
+import { LocalizedError } from './i18n';
+
 export interface CropMargin {
     top: number;
     bottom: number;
@@ -45,7 +47,7 @@ export interface AtlasLayout {
 
 function validateImageSize(nativeWidth: number, nativeHeight: number): void {
     if (!Number.isInteger(nativeWidth) || nativeWidth < 1 || !Number.isInteger(nativeHeight) || nativeHeight < 1) {
-        throw new Error('图片尺寸必须是大于 0 的整数。');
+        throw new LocalizedError('error_integer_size');
     }
 }
 
@@ -53,7 +55,7 @@ export function effectiveRegion(nativeWidth: number, nativeHeight: number, crop:
     validateImageSize(nativeWidth, nativeHeight);
     const { left, right, top, bottom } = crop;
     if (![left, right, top, bottom].every(Number.isInteger)) {
-        throw new Error('裁切边距必须是整数。');
+        throw new LocalizedError('error_integer_margins');
     }
     return {
         x: left,
@@ -70,20 +72,20 @@ export function effectiveRegion(nativeWidth: number, nativeHeight: number, crop:
 export function computeSlices(nativeWidth: number, nativeHeight: number, row: number, col: number, crop: CropMargin,
     lines: Partial<GridLines> = {}): SliceRect[] {
     if (!Number.isInteger(row) || row < 1 || !Number.isInteger(col) || col < 1) {
-        throw new Error('行数与列数必须是大于 0 的整数。');
+        throw new LocalizedError('error_integer_grid');
     }
     const region = effectiveRegion(nativeWidth, nativeHeight, crop);
     if (region.width < col || region.height < row) {
-        throw new Error('裁切边距过大，有效区域不足以按当前行列切分。');
+        throw new LocalizedError('error_crop_size');
     }
     const edges = (start: number, size: number, count: number, custom?: number[]) => {
         const interior = custom || Array.from({ length: count - 1 }, (_, index) => start + Math.round(size * (index + 1) / count));
         if (interior.length !== count - 1) {
-            throw new Error('分割线数量与行列数不一致，请恢复均分后重试。');
+            throw new LocalizedError('error_divider_count');
         }
         const values = [start, ...interior, start + size];
         if (values.some((value, index) => !Number.isInteger(value) || index > 0 && value <= values[index - 1])) {
-            throw new Error('分割线不可交叉，每格至少保留 1 px。');
+            throw new LocalizedError('error_divider_order');
         }
         return values;
     };
@@ -113,7 +115,7 @@ export function moveGridBoundary(rects: readonly SliceRect[], boundary: GridBoun
     const lines = gridLines(rects);
     const axis = boundary.axis === 'column' ? lines.columns : lines.rows;
     if (!Number.isInteger(boundary.index) || boundary.index < 0 || boundary.index >= axis.length || !Number.isFinite(position)) {
-        throw new Error('请选择有效的内部分割线。');
+        throw new LocalizedError('error_divider');
     }
     const first = rects[0];
     const vertical = boundary.axis === 'column';

@@ -8,10 +8,12 @@ import { drawOverview, drawOverlap, drawFrame, drawSlicePixels, overviewSourcePo
     overviewTransform, zoomOverviewAt, panOverviewBy, OverviewView } from './slice-preview';
 import { FramePlayer, orderSlices } from './slice-playback';
 import { computeAlignment, findContentBounds, validateCanvasSize, FrameAnchor, RenderSlice, ContentBounds } from './slice-alignment';
+import { t, LocalizedError, errorMessage, translateElement, getLanguage, getLanguagePreference, setLanguagePreference, languageStorageKey } from './i18n';
 
 const imageLoaders = new WeakMap<object, (info?: DragInfo | null, file?: File) => Promise<void>>();
 const panelCleanups = new WeakMap<object, () => void>();
 const panelCloseGuards = new WeakMap<object, () => boolean>();
+const panelLanguageRefresh = new WeakMap<object, () => void>();
 
 function currentDragInfo(): DragInfo | null {
     const area = (Editor.UI as typeof Editor.UI & { DragArea?: { currentDragInfo?: DragInfo } }).DragArea;
@@ -24,12 +26,15 @@ function currentDragInfo(): DragInfo | null {
 // Editor.Panel.define = Editor.Panel.define || function(options: any) { return options }
 module.exports = Editor.Panel.define({
     listeners: {
-        show() { console.log('show'); },
+        show() { console.log('show'); panelLanguageRefresh.get(this)?.(); },
         hide() { console.log('hide'); },
     },
     template: readFileSync(join(__dirname, '../../../static/template/default/index.html'), 'utf-8'),
     style: readFileSync(join(__dirname, '../../../static/style/default/index.css'), 'utf-8'),
     $: {
+        controls: '#controls',
+        language: '#language',
+        previewPanels: '#previewPanels',
         sliceBtn: '#sliceBtn',
         plistBtn: '#plistBtn',
         previewImg: '#previewImg',
@@ -75,6 +80,10 @@ module.exports = Editor.Panel.define({
         },
     },
     ready() {
+        try { setLanguagePreference(localStorage.getItem(languageStorageKey) || 'auto'); }
+        catch { setLanguagePreference('auto'); }
+        const languageSelect = this.$.language! as HTMLSelectElement;
+        languageSelect.value = getLanguagePreference();
         let filePath = '';
         let fileName = '';
         let textureFileName = '';
@@ -120,11 +129,11 @@ module.exports = Editor.Panel.define({
         let loading = false;
         let exporting = false;
         let playbackRects: RenderSlice[] = [];
-        let playbackError = '';
+        let playbackError: unknown = null;
         const playButton = this.$.playBtn! as HTMLElement & { disabled: boolean };
         const updatePlayButton = () => {
             playButton.disabled = loading || playbackRects.length === 0 || !!playbackError;
-            playButton.textContent = player.isPlaying ? '暂停' : '播放';
+            playButton.textContent = t(player.isPlaying ? 'pause' : 'play');
             playButton.setAttribute('aria-pressed', String(player.isPlaying));
         };
         const renderPlayback = () => {
@@ -132,10 +141,10 @@ module.exports = Editor.Panel.define({
                 this.$.playbackInfo!.textContent = drawFrame(playbackCanvas, this.$.playbackArea!,
                     imgElement, playbackRects, player.index);
             } else {
-                this.$.playbackInfo!.textContent = '0 帧 · 拖入图片后播放';
+                this.$.playbackInfo!.textContent = t('playback_empty');
             }
             if (playbackError) {
-                this.$.playbackInfo!.textContent = playbackError;
+                this.$.playbackInfo!.textContent = errorMessage(playbackError);
             }
             this.$.playbackInfo!.setAttribute('data-error', String(!!playbackError));
             updatePlayButton();
@@ -159,10 +168,16 @@ module.exports = Editor.Panel.define({
             };
         };
 
-        const setStatus = (message: string, error = false) => {
+        let statusMessage = () => t('status_empty');
+        const refreshStatus = () => {
+            const message = statusMessage();
             this.$.status!.textContent = message;
-            this.$.status!.setAttribute('data-error', String(error));
             this.$.status!.title = message;
+        };
+        const setStatus = (message: () => string, error = false) => {
+            statusMessage = message;
+            this.$.status!.setAttribute('data-error', String(error));
+            refreshStatus();
         };
         const updateOverviewControls = () => {
             this.$.zoomValue!.textContent = `${Math.round(overviewView.zoom * 100)}%`;
@@ -184,6 +199,7 @@ module.exports = Editor.Panel.define({
             for (const key of ['row', 'column', 'cropTop', 'cropBottom', 'cropLeft', 'cropRight', 'powerOfTwo', 'edgePadding'] as const) {
                 (this.$[key]! as HTMLInputElement).disabled = loading || exporting || !!dragging || !!panning;
             }
+            languageSelect.disabled = loading || exporting || !!dragging || !!panning;
             (this.$.pickCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !imgElement;
             (this.$.resetCenterBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !alignmentEnabled;
             (this.$.resetGridBtn! as HTMLElement & { disabled: boolean }).disabled = loading || exporting || !!dragging || !!panning || !imgElement ||
@@ -198,13 +214,13 @@ module.exports = Editor.Panel.define({
             const url = `db://assets${assetPath ? `/${assetPath.replace(/\\/g, '/')}` : ''}`;
             const refreshed = await Editor.Message.request('asset-db', 'refresh-asset', url);
             if (!refreshed) {
-                throw new Error('资源数据库未完成刷新。');
+                throw new LocalizedError('error_refresh');
             }
             return true;
         };
         panelCloseGuards.set(this, () => {
             if (exporting) {
-                setStatus('正在导出，请完成后再关闭面板。');
+                setStatus(() => t('export_close_wait'));
             }
             return !exporting;
         });
@@ -231,7 +247,7 @@ module.exports = Editor.Panel.define({
             return rects;
         };
 
-        const imageStatus = () => `${textureFileName} · ${imgNativeWidth} × ${imgNativeHeight} · 拖入新图片可替换`;
+        const imageStatus = () => t('image_status', { file: textureFileName, width: imgNativeWidth, height: imgNativeHeight });
 
         const readAlignment = (rects: RenderSlice[]) => {
             if (!alignmentEnabled) { return null; }
@@ -241,7 +257,7 @@ module.exports = Editor.Panel.define({
                 analysisCanvas.width = imgNativeWidth;
                 analysisCanvas.height = imgNativeHeight;
                 const context = analysisCanvas.getContext('2d', { willReadFrequently: true });
-                if (!context) { throw new Error('无法读取原图的透明像素信息。'); }
+                if (!context) { throw new LocalizedError('error_pixels'); }
                 context.drawImage(imgElement, 0, 0);
                 sourcePixels = context.getImageData(0, 0, imgNativeWidth, imgNativeHeight).data;
                 analysisCanvas.width = analysisCanvas.height = 1;
@@ -257,17 +273,22 @@ module.exports = Editor.Panel.define({
 
         const updateAlignmentInfo = (rects: RenderSlice[], layout = readAlignment(rects)) => {
             const count = rects.filter((_, index) => anchors[index]).length;
-            this.$.pickCenterBtn!.textContent = picking ? '结束点选' : alignmentEnabled ? '调整重合点' : '点选重合点';
+            this.$.pickCenterBtn!.textContent = t(picking ? 'finish_picking' : alignmentEnabled ? 'adjust_points' : 'pick_points');
             this.$.pickCenterBtn!.setAttribute('aria-pressed', String(picking));
             this.$.previewImg!.setAttribute('data-picking', String(picking));
             const next = rects.find((_, index) => !anchors[index]);
             const selected = rects[selectedAnchor];
             const point = anchors[selectedAnchor];
-            const selection = selected && point ? ` · 第 ${selected.row + 1} 行第 ${selected.col + 1} 列选点 (${point.x}, ${point.y})，方向键可微调` : '';
-            const completed = picking && continuousPicking ? '，正在持续调整；完成后点击“结束点选”' : '，可导出或重新点选修正';
+            const selection = selected && point ? t('alignment_selected', { row: selected.row + 1, column: selected.col + 1,
+                x: point.x, y: point.y }) : '';
+            const completed = t(picking && continuousPicking ? 'alignment_continuous' : 'alignment_complete');
             this.$.alignmentInfo!.textContent = layout
-                ? `已点 ${count} / ${rects.length} 帧${next ? `，请点第 ${next.row + 1} 行第 ${next.col + 1} 列；未点完不能导出` : completed} · 内容 ${layout.contentWidth} × ${layout.contentHeight} px · 每帧 ${layout.frameWidth} × ${layout.frameHeight} px · 实际留白 左${layout.padding.left} 右${layout.padding.right} 上${layout.padding.top} 下${layout.padding.bottom} px · 重合点 (${layout.anchor.x}, ${layout.anchor.y}) · 图集 ${layout.textureWidth} × ${layout.textureHeight} px${selection}`
-                : '设置行列后点“点选重合点”，在每格的相同部位各点一次。按可见像素收紧边界，再添加边缘留白；改变行列或边距会清除选点。';
+                ? t('alignment_info', { count, total: rects.length,
+                    progress: next ? t('alignment_next', { row: next.row + 1, column: next.col + 1 }) : completed,
+                    contentWidth: layout.contentWidth, contentHeight: layout.contentHeight,
+                    frameWidth: layout.frameWidth, frameHeight: layout.frameHeight, ...layout.padding,
+                    x: layout.anchor.x, y: layout.anchor.y, textureWidth: layout.textureWidth, textureHeight: layout.textureHeight, selection })
+                : t('alignment_help_detailed');
             this.$.alignmentInfo!.setAttribute('data-error', 'false');
         };
 
@@ -277,9 +298,10 @@ module.exports = Editor.Panel.define({
             const summarize = (values: number[]) => values.slice(0, 12).join(' / ') + (values.length > 12 ? ' / …' : '');
             const active = dragging?.boundary || hoveredBoundary || selectedBoundary;
             const coordinate = active ? (active.axis === 'column' ? gridLines(rects).columns : gridLines(rects).rows)[active.index] : undefined;
-            this.$.gridInfo!.textContent = `列宽 ${summarize(widths)} px · 行高 ${summarize(heights)} px${active && coordinate !== undefined
-                ? ` · 第 ${active.index + 1} 条${active.axis === 'column' ? '竖' : '横'}线 ${active.axis === 'column' ? 'x' : 'y'}=${coordinate} px，方向键微调，Shift 加速`
-                : ' · 拖动红色竖线调列宽、横线调行高；每格至少 1 px'}`;
+            this.$.gridInfo!.textContent = t('grid_info', { widths: summarize(widths), heights: summarize(heights),
+                detail: active && coordinate !== undefined
+                    ? t(active.axis === 'column' ? 'grid_column' : 'grid_row', { index: active.index + 1, coordinate })
+                    : t('grid_drag') });
             canvas.setAttribute('data-grid-axis', (dragging?.boundary || hoveredBoundary)?.axis || '');
         };
 
@@ -308,10 +330,10 @@ module.exports = Editor.Panel.define({
                 updateAlignmentInfo(rects, alignment);
                 updateExportButtons();
                 if (updateStatus) {
-                    setStatus(`${imageStatus()}${layout.expanded ? ` · 扩边底图 ${layout.width} × ${layout.height}` : ''}`);
+                    setStatus(() => imageStatus() + (layout.expanded ? t('expanded_image', { width: layout.width, height: layout.height }) : ''));
                 }
             } catch (error) {
-                const message = error instanceof Error ? error.message : String(error);
+                const message = errorMessage(error);
                 drawOverview(canvas, this.$.previewImg!, imgElement, [], computeAtlasLayout(imgNativeWidth, imgNativeHeight, []),
                     [], false, null, overviewView);
                 drawOverlap(overlapCanvas, this.$.overlapArea!, imgElement, [], 0.35);
@@ -324,7 +346,7 @@ module.exports = Editor.Panel.define({
                 for (const key of ['sliceBtn', 'plistBtn'] as const) {
                     (this.$[key]! as HTMLElement & { disabled: boolean }).disabled = true;
                 }
-                setStatus(message, true);
+                setStatus(() => errorMessage(error), true);
             }
         };
 
@@ -547,7 +569,7 @@ module.exports = Editor.Panel.define({
             exportCanvas.height = height;
             const context = exportCanvas.getContext('2d');
             if (!context || exportCanvas.width !== width || exportCanvas.height !== height) {
-                throw new Error('无法创建导出画布，请减小扩边尺寸。');
+                throw new LocalizedError('error_canvas');
             }
             context.clearRect(0, 0, width, height);
             context.imageSmoothingEnabled = false;
@@ -557,7 +579,7 @@ module.exports = Editor.Panel.define({
         const pngBuffer = () => {
             const data = exportCanvas.toDataURL('image/png');
             if (!data.startsWith('data:image/png;base64,')) {
-                throw new Error('PNG 编码失败，请减小扩边尺寸。');
+                throw new LocalizedError('error_png');
             }
             return Buffer.from(data.split(',')[1], 'base64');
         };
@@ -565,7 +587,7 @@ module.exports = Editor.Panel.define({
         const decodeImage = (source: string) => new Promise<HTMLImageElement>((resolve, reject) => {
             const image = new Image();
             image.onload = () => resolve(image);
-            image.onerror = () => reject(new Error('图片解码失败，请确认文件没有损坏。'));
+            image.onerror = () => reject(new LocalizedError('error_decode'));
             image.src = source;
         });
 
@@ -623,7 +645,7 @@ module.exports = Editor.Panel.define({
                 canvas.focus();
                 drawImage(false, true);
             } catch (error) {
-                setStatus(error instanceof Error ? error.message : String(error), true);
+                setStatus(() => errorMessage(error), true);
             }
         });
         canvas.addEventListener('contextmenu', event => {
@@ -646,7 +668,7 @@ module.exports = Editor.Panel.define({
                 canvas.focus();
                 drawImage(false, true);
             } catch (error) {
-                setStatus(error instanceof Error ? error.message : String(error), true);
+                setStatus(() => errorMessage(error), true);
             }
         });
         canvas.addEventListener('keydown', event => {
@@ -723,15 +745,15 @@ module.exports = Editor.Panel.define({
 
         const exportImages = async (atlas: boolean) => {
             if (exporting) {
-                setStatus('正在导出，请稍候。');
+                setStatus(() => t('export_wait'));
                 return;
             }
             if (loading) {
-                setStatus('图片正在加载，请稍候再导出。');
+                setStatus(() => t('export_loading_wait'));
                 return;
             }
             if (!imgElement) {
-                setStatus('请先拖入一张图片。', true);
+                setStatus(() => t('export_need_image'), true);
                 return;
             }
             exporting = true;
@@ -744,7 +766,7 @@ module.exports = Editor.Panel.define({
                 const layout = computeAtlasLayout(imgNativeWidth, imgNativeHeight, rects);
                 const alignment = readAlignment(rects);
                 if (alignment && !rects.every((_, index) => anchors[index])) {
-                    throw new Error('请先在每一格中点选重合点，再导出。');
+                    throw new LocalizedError('error_points_required');
                 }
                 const frames = alignment?.frames || rects;
                 const renderSheet = (width: number, height: number) => {
@@ -754,8 +776,8 @@ module.exports = Editor.Panel.define({
                     }
                     return pngBuffer();
                 };
-                let saved: string;
-                setStatus(atlas ? '正在生成图集…' : '正在切图…');
+                let saved: () => string;
+                setStatus(() => t(atlas ? 'generating_atlas' : 'slicing_images'));
                 if (atlas) {
                     const texture = `${name}_aligned.png`;
                     if (alignment) {
@@ -769,24 +791,28 @@ module.exports = Editor.Panel.define({
                     await writeFile(atlasPath,
                         createPlist(name, texture, alignment?.textureWidth || layout.width,
                             alignment?.textureHeight || layout.height, alignment?.frames || layout.rects));
-                    saved = `已生成图集：${atlasPath}（${rects.length} 帧），底图 ${texture}（${alignment?.textureWidth || layout.width} × ${alignment?.textureHeight || layout.height}）${alignment ? `，每帧 ${alignment.frameWidth} × ${alignment.frameHeight}` : ''}`;
+                    saved = () => t('exported_atlas', { path: atlasPath, count: rects.length, texture,
+                        width: alignment?.textureWidth || layout.width, height: alignment?.textureHeight || layout.height,
+                        frameSize: alignment ? t('exported_frame_size', { width: alignment.frameWidth, height: alignment.frameHeight }) : '' });
                 } else {
                     for (const frame of frames) {
                         const context = exportContext(frame.width, frame.height);
                         drawSlicePixels(context, image, frame, 0, 0);
                         await writeFile(join(directory, `${name}_${frame.row}_${frame.col}.png`), pngBuffer());
                     }
-                    saved = `已切出 ${rects.length} 张小图到：${directory}（${name}_0_0.png${rects.length > 1 ? ' 等' : ''}）${alignment ? `，每帧 ${alignment.frameWidth} × ${alignment.frameHeight}，重合点一致` : ''}`;
+                    saved = () => t('exported_slices', { count: rects.length, directory, example: `${name}_0_0.png`,
+                        more: rects.length > 1 ? t('exported_more') : '',
+                        alignment: alignment ? t('exported_alignment', { width: alignment.frameWidth, height: alignment.frameHeight }) : '' });
                 }
-                setStatus(`${saved} · 正在刷新资源管理器…`);
+                setStatus(() => `${saved()} · ${t('refreshing_assets')}`);
                 try {
                     const refreshed = await refreshOutputs(directory);
-                    setStatus(`${saved} · ${refreshed ? '资源管理器已刷新' : '图片位于项目 assets 目录外，请在文件管理器查看'}`);
+                    setStatus(() => `${saved()} · ${t(refreshed ? 'assets_refreshed' : 'assets_external')}`);
                 } catch (error) {
-                    setStatus(`${saved} · 资源管理器刷新失败：${error instanceof Error ? error.message : String(error)}`, true);
+                    setStatus(() => `${saved()} · ${t('assets_refresh_failed', { error: errorMessage(error) })}`, true);
                 }
             } catch (error) {
-                setStatus(error instanceof Error ? error.message : String(error), true);
+                setStatus(() => errorMessage(error), true);
             } finally {
                 exporting = false;
                 updateExportButtons();
@@ -798,7 +824,7 @@ module.exports = Editor.Panel.define({
 
         const loadDroppedImage = async (info?: DragInfo | null, file?: File) => {
             if (exporting) {
-                setStatus('正在导出，请稍候再替换图片。');
+                setStatus(() => t('replace_wait'));
                 return;
             }
             finishBoundaryDrag(true);
@@ -808,7 +834,7 @@ module.exports = Editor.Panel.define({
             updateExportButtons();
             player.pause();
             updatePlayButton();
-            setStatus('正在读取图片…');
+            setStatus(() => t('loading_image'));
             try {
                 let imagePath: string;
                 if (file) {
@@ -817,7 +843,7 @@ module.exports = Editor.Panel.define({
                         imagePath = require('electron').webUtils?.getPathForFile(file) || '';
                     }
                     if (!isImagePath(file.name) || !imagePath) {
-                        throw new Error('请拖入磁盘上的 PNG 或 JPG 图片文件。');
+                        throw new LocalizedError('error_disk_image');
                     }
                 } else {
                     imagePath = await resolveImagePath(info, value => Editor.Message.request('asset-db', 'query-path', value));
@@ -852,7 +878,7 @@ module.exports = Editor.Panel.define({
                 drawImage(true, true);
             } catch (error) {
                 if (currentLoadId === loadId) {
-                    setStatus(error instanceof Error ? error.message : String(error), true);
+                    setStatus(() => errorMessage(error), true);
                 }
             } finally {
                 if (currentLoadId === loadId) {
@@ -896,10 +922,10 @@ module.exports = Editor.Panel.define({
         this.$.playbackFps!.addEventListener('input', () => {
             try {
                 player.setFps(Number((this.$.playbackFps! as HTMLInputElement).value));
-                playbackError = '';
+                playbackError = null;
             } catch (error) {
                 player.pause();
-                playbackError = error instanceof Error ? error.message : String(error);
+                playbackError = error;
             }
             renderPlayback();
         });
@@ -914,7 +940,24 @@ module.exports = Editor.Panel.define({
             }
             updatePlayButton();
         };
-        updatePlayButton();
+        const refreshLanguage = () => {
+            for (const key of ['controls', 'status', 'previewImg', 'previewPanels'] as const) {
+                const root = this.$[key]!;
+                root.lang = getLanguage() === 'zh' ? 'zh-CN' : 'en';
+                translateElement(root);
+            }
+            updatePlayButton();
+            drawImage();
+            refreshStatus();
+        };
+        languageSelect.addEventListener('change', () => {
+            setLanguagePreference(languageSelect.value);
+            try { localStorage.setItem(languageStorageKey, getLanguagePreference()); }
+            catch { /* Language switching also works when browser storage is unavailable. */ }
+            refreshLanguage();
+        });
+        panelLanguageRefresh.set(this, refreshLanguage);
+        refreshLanguage();
         updateExportButtons();
         const resize = () => drawImage();
         const observer = new ResizeObserver(resize);
@@ -945,5 +988,6 @@ module.exports = Editor.Panel.define({
         panelCleanups.get(this)?.();
         panelCleanups.delete(this);
         panelCloseGuards.delete(this);
+        panelLanguageRefresh.delete(this);
     }
 });

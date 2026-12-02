@@ -1,64 +1,71 @@
 <div id="controls">
     <p id="sliceRow">
-        <label for="row">行数: <input type="number" id="row" name="row" min="1" step="1" value="1"></label>
-        <label for="column">列数: <input type="number" id="column" name="column" min="1" step="1" value="1"></label>
-        <ui-button id="resetGridBtn" outline disabled>恢复均分</ui-button>
-        <ui-button id="sliceBtn" type="success" outline>切图</ui-button>
-        <ui-button id="plistBtn" type="success" outline>生成图集</ui-button>
+        <label for="row"><span data-i18n="rows"></span> <input type="number" id="row" name="row" min="1" step="1" value="1"></label>
+        <label for="column"><span data-i18n="columns"></span> <input type="number" id="column" name="column" min="1" step="1" value="1"></label>
+        <ui-button id="resetGridBtn" outline disabled data-i18n="reset_grid"></ui-button>
+        <ui-button id="sliceBtn" type="success" outline data-i18n="slice"></ui-button>
+        <ui-button id="plistBtn" type="success" outline data-i18n="generate_atlas"></ui-button>
+        <label id="languageControl" for="language"><span data-i18n="language"></span>
+            <select id="language">
+                <option value="auto" data-i18n="language_auto" selected></option>
+                <option value="zh" data-i18n="language_zh"></option>
+                <option value="en" data-i18n="language_en"></option>
+            </select>
+        </label>
     </p>
     <p id="cropRow">
-        <label for="cropTop">上: <input type="number" id="cropTop" name="cropTop" step="1" value="0" aria-describedby="cropUnit"></label>
-        <label for="cropBottom">下: <input type="number" id="cropBottom" name="cropBottom" step="1" value="0" aria-describedby="cropUnit"></label>
-        <label for="cropLeft">左: <input type="number" id="cropLeft" name="cropLeft" step="1" value="0" aria-describedby="cropUnit"></label>
-        <label for="cropRight">右: <input type="number" id="cropRight" name="cropRight" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropTop"><span data-i18n="crop_top"></span> <input type="number" id="cropTop" name="cropTop" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropBottom"><span data-i18n="crop_bottom"></span> <input type="number" id="cropBottom" name="cropBottom" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropLeft"><span data-i18n="crop_left"></span> <input type="number" id="cropLeft" name="cropLeft" step="1" value="0" aria-describedby="cropUnit"></label>
+        <label for="cropRight"><span data-i18n="crop_right"></span> <input type="number" id="cropRight" name="cropRight" step="1" value="0" aria-describedby="cropUnit"></label>
     </p>
-    <div id="cropUnit">边距 (px)：正数裁切，负数补透明。</div>
-    <div id="gridInfo" role="status">拖动预览中的红色竖线调整列宽，横线调整行高；每格至少保留 1 px。</div>
+    <div id="cropUnit" data-i18n="crop_help"></div>
+    <div id="gridInfo" role="status" data-i18n="grid_hint"></div>
     <div id="alignmentControls">
-        <ui-button id="pickCenterBtn" type="success" outline disabled aria-pressed="false">点选重合点</ui-button>
-        <ui-button id="resetCenterBtn" outline disabled>恢复默认对齐</ui-button>
-        <label for="edgePadding">边缘留白: <input type="number" id="edgePadding" min="0" step="1" value="0" aria-describedby="alignmentInfo"> px</label>
-        <label title="只调整单帧尺寸，图集按实际行列紧密拼接"><input type="checkbox" id="powerOfTwo" checked>单帧二次幂尺寸</label>
+        <ui-button id="pickCenterBtn" type="success" outline disabled aria-pressed="false" data-i18n="pick_points"></ui-button>
+        <ui-button id="resetCenterBtn" outline disabled data-i18n="reset_alignment"></ui-button>
+        <label for="edgePadding"><span data-i18n="edge_padding"></span> <input type="number" id="edgePadding" min="0" step="1" value="0" aria-describedby="alignmentInfo"> px</label>
+        <label data-i18n-title="power_of_two_hint"><input type="checkbox" id="powerOfTwo" checked><span data-i18n="power_of_two"></span></label>
     </div>
-    <div id="alignmentInfo" role="status">设置行列后点“点选重合点”。按重合后的可见像素范围，加上四边留白计算输出大小。</div>
+    <div id="alignmentInfo" role="status" data-i18n="alignment_help"></div>
 </div>
 
-<div id="status" role="status">从 Cocos 资源管理器或文件管理器拖入 PNG / JPG 图片</div>
-<ui-drag-area id="previewImg" droppable="cc.ImageAsset,cc.Texture2D,cc.SpriteFrame,file" aria-label="原图与切片网格预览">
-    <canvas id="canvas" tabindex="0" title="左键点选，右键清除所在格选点；Ctrl+Z 撤销；滚轮缩放，中键拖动平移" aria-label="原图与切片网格，可拖动分割线、点选重合点、中键平移，右键清除所在格选点，Ctrl+Z 撤销选点" aria-describedby="gridInfo alignmentInfo">拖动图片到这里</canvas>
-    <div id="zoomControls" aria-label="上方预览缩放" title="滚轮缩放，中键拖动平移，仅影响预览；按 + / - 缩放，0 恢复适应画布">
-        <output id="zoomValue" aria-label="预览缩放比例">100%</output>
-        <ui-button id="resetZoomBtn" outline disabled aria-label="重置预览缩放，适应画布">适应画布</ui-button>
+<div id="status" role="status" data-i18n="status_empty"></div>
+<ui-drag-area id="previewImg" droppable="cc.ImageAsset,cc.Texture2D,cc.SpriteFrame,file" data-i18n-aria-label="preview_aria">
+    <canvas id="canvas" tabindex="0" data-i18n-title="canvas_hint" data-i18n-aria-label="canvas_aria" aria-describedby="gridInfo alignmentInfo" data-i18n="canvas_fallback"></canvas>
+    <div id="zoomControls" data-i18n-aria-label="zoom_aria" data-i18n-title="zoom_hint">
+        <output id="zoomValue" data-i18n-aria-label="zoom_value_aria">100%</output>
+        <ui-button id="resetZoomBtn" outline disabled data-i18n-aria-label="reset_zoom_aria" data-i18n="fit_canvas"></ui-button>
     </div>
 </ui-drag-area>
 <div id="previewPanels">
 <section id="overlapSection" aria-labelledby="overlapTitle">
     <div id="overlapControls">
-        <span id="overlapTitle">切片重叠预览</span>
-        <label for="overlapOpacity">每帧透明度</label>
+        <span id="overlapTitle" data-i18n="overlap_title"></span>
+        <label for="overlapOpacity" data-i18n="opacity"></label>
         <input type="range" id="overlapOpacity" min="0" max="1" step="0.05" value="0.35">
         <output id="opacityValue" for="overlapOpacity">35%</output>
     </div>
     <div id="overlapArea">
-        <canvas id="overlapCanvas" aria-label="按所选重合点重叠所有切片">切片对齐后显示在这里</canvas>
+        <canvas id="overlapCanvas" data-i18n-aria-label="overlap_aria" data-i18n="overlap_fallback"></canvas>
     </div>
-    <div id="overlapInfo" role="status">0 帧 · 拖入图片后查看像素尺寸</div>
+    <div id="overlapInfo" role="status" data-i18n="overlap_empty"></div>
 </section>
 <section id="playbackSection" aria-labelledby="playbackTitle">
     <div id="playbackControls">
-        <span id="playbackTitle">序列帧播放测试</span>
-        <label for="playbackFps">帧率 <input type="number" id="playbackFps" min="1" max="120" step="1" value="12"> FPS</label>
-        <label for="playbackOrder">播放顺序
+        <span id="playbackTitle" data-i18n="playback_title"></span>
+        <label for="playbackFps"><span data-i18n="frame_rate"></span> <input type="number" id="playbackFps" min="1" max="120" step="1" value="12"> FPS</label>
+        <label for="playbackOrder"><span data-i18n="playback_order"></span>
             <select id="playbackOrder">
-                <option value="row" selected>先从左到右，再从上到下</option>
-                <option value="column">先从上到下，再从左到右</option>
+                <option value="row" selected data-i18n="order_row"></option>
+                <option value="column" data-i18n="order_column"></option>
             </select>
         </label>
-        <ui-button id="playBtn" type="success" outline disabled aria-pressed="false">播放</ui-button>
+        <ui-button id="playBtn" type="success" outline disabled aria-pressed="false" data-i18n="play"></ui-button>
     </div>
     <div id="playbackArea">
-        <canvas id="playbackCanvas" aria-label="按所选重合点循环播放切片">切片序列播放显示在这里</canvas>
+        <canvas id="playbackCanvas" data-i18n-aria-label="playback_aria" data-i18n="playback_fallback"></canvas>
     </div>
-    <div id="playbackInfo">0 帧 · 拖入图片后播放</div>
+    <div id="playbackInfo" data-i18n="playback_empty"></div>
 </section>
 </div>

@@ -1,4 +1,5 @@
 import type { SliceRect } from './slice-grid';
+import { LocalizedError } from './i18n';
 
 /** Coordinates are integer pixel boundaries relative to the original cell. */
 export interface FrameAnchor {
@@ -36,7 +37,7 @@ export interface AlignmentLayout {
 
 export function nextPowerOfTwo(value: number): number {
     if (!Number.isFinite(value) || value <= 0) {
-        throw new Error('图片尺寸必须是大于 0 的有限数值。');
+        throw new LocalizedError('error_finite_size');
     }
     return 2 ** Math.ceil(Math.log2(value));
 }
@@ -44,7 +45,7 @@ export function nextPowerOfTwo(value: number): number {
 export function validateCanvasSize(width: number, height: number): void {
     if (![width, height].every(value => Number.isSafeInteger(value) && value > 0 && value <= 16384) ||
         width * height > 64 * 1024 * 1024) {
-        throw new Error('补透明后的图片过大（单边最多 16384 px，总计约 6700 万像素），请减少帧数或边距。');
+        throw new LocalizedError('error_canvas_size');
     }
 }
 
@@ -56,7 +57,7 @@ export function cellCenter(rect: SliceRect): FrameAnchor {
 export function findContentBounds(width: number, height: number, pixels: ArrayLike<number>,
     rects: readonly SliceRect[]): (ContentBounds | null)[] {
     if (pixels.length !== width * height * 4) {
-        throw new Error('无法读取原图的透明像素信息。');
+        throw new LocalizedError('error_pixels');
     }
     return rects.map(rect => {
         const left = Math.max(0, rect.x);
@@ -95,10 +96,10 @@ function paddedDimension(content: number, padding: number, powerOfTwo: boolean):
 export function computeAlignment(rects: readonly SliceRect[], anchors: readonly (FrameAnchor | undefined)[],
     powerOfTwo = true, edgePadding = 0, bounds?: readonly (ContentBounds | null)[]): AlignmentLayout {
     if (!rects.length) {
-        throw new Error('请先设置有效的行数和列数。');
+        throw new LocalizedError('error_grid_required');
     }
     if (!Number.isSafeInteger(edgePadding) || edgePadding < 0) {
-        throw new Error('边缘留白必须是大于或等于 0 的整数像素。');
+        throw new LocalizedError('error_padding');
     }
     let minX = Infinity;
     let minY = Infinity;
@@ -110,7 +111,7 @@ export function computeAlignment(rects: readonly SliceRect[], anchors: readonly 
         const point = anchors[index] || cellCenter(rect);
         if (![point.x, point.y].every(Number.isInteger) || point.x < 0 || point.x > rect.width ||
             point.y < 0 || point.y > rect.height) {
-            throw new Error(`第 ${rect.row + 1} 行第 ${rect.col + 1} 列的重合点超出切片范围。`);
+            throw new LocalizedError('error_point_bounds', { row: rect.row + 1, column: rect.col + 1 });
         }
         const content = bounds ? bounds[index] : { x: 0, y: 0, width: rect.width, height: rect.height };
         if (content) {

@@ -1,4 +1,5 @@
 import type { SliceRect } from './slice-grid';
+import { LocalizedError } from './i18n';
 
 export type PlaybackOrder = 'row' | 'column';
 
@@ -39,7 +40,7 @@ export class FramePlayer {
 
     setFrames(count: number): void {
         if (!Number.isInteger(count) || count < 0) {
-            throw new Error('帧数必须是非负整数。');
+            throw new LocalizedError('error_frame_count');
         }
         this.frameCount = count;
         this.frameIndex = 0;
@@ -52,7 +53,7 @@ export class FramePlayer {
 
     setFps(fps: number): void {
         if (!Number.isInteger(fps) || fps < 1 || fps > 120) {
-            throw new Error('播放帧率必须是 1–120 的整数。');
+            throw new LocalizedError('error_fps');
         }
         this.fps = fps;
         this.lastTime = this.clock.now();

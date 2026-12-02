@@ -49,6 +49,12 @@ The original image remains unchanged. Atlas export creates only `<name>_aligned.
 
 See [the detailed Chinese guide](README-zh-CN.md) for controls and output behavior.
 
+## Panel language
+
+The **Language** dropdown at the top defaults to **Follow Cocos**: Simplified and Traditional Chinese editor languages both use Simplified Chinese; all other editor languages use English. Select **简体中文** or **English** to override the panel language. The choice is remembered when you reopen the panel and does not change Cocos Creator's language.
+
+Buttons, tooltips, preview information, validation errors and export messages use the existing `i18n/zh.js` and `i18n/en.js` dictionaries. Switching languages preserves the loaded image, grid, alignment points, undo history, zoom, pan and playback state.
+
 ## Screenshots and controls
 
 Screenshots show the actual panel code running in a standalone preview host. Cocos window borders and native button styling may differ. The artwork is for demonstration and is not licensed as a reusable art asset.
@@ -63,13 +69,13 @@ Vertical dividers change column widths; horizontal dividers change row heights. 
 
 ![Align six reference points and set transparent padding](docs/screenshots/02-alignment.png)
 
-Choose **点选重合点**, then click the same feature in every frame, in any order. The first pass ends automatically when all frames have points. Choose **调整重合点** to keep adjusting points until you click **结束点选**. Export is enabled once every frame has a point. Right-click a cell to clear its point. With the upper preview focused, Ctrl+Z undoes point placement, relocation, arrow-key nudges, right-click removal, and restoring default alignment. Loading another image or changing rows, columns, crop margins, or dividers clears point history; zooming and panning preserve it. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
+Choose **Pick Alignment Points**, then click the same feature in every frame, in any order. The first pass ends automatically when all frames have points. Choose **Adjust Alignment Points** to keep adjusting points until you click **Finish Picking**. Export is enabled once every frame has a point. Right-click a cell to clear its point. With the upper preview focused, Ctrl+Z undoes point placement, relocation, arrow-key nudges, right-click removal, and restoring default alignment. Loading another image or changing rows, columns, crop margins, or dividers clears point history; zooming and panning preserve it. Reference points coincide without being forced into the center of the output frame, reducing unnecessary transparency.
 
 ### Fixed-canvas zoom
 
 ![Zoom the source image without resizing the preview canvas](docs/screenshots/03-zoom.png)
 
-Wheel up to zoom in and down to zoom out, from **10% to 3200%**, anchored near the cursor. Content outside the viewport is clipped. Hold the middle mouse button and drag to pan. Press Esc during a pan to cancel it, or click **适应画布** to reset zoom and position. The lower previews and exported pixels are independent of the upper zoom level.
+Wheel up to zoom in and down to zoom out, from **10% to 3200%**, anchored near the cursor. Content outside the viewport is clipped. Hold the middle mouse button and drag to pan. Press Esc during a pan to cancel it, or click **Fit Canvas** to reset zoom and position. The lower previews and exported pixels are independent of the upper zoom level.
 
 ### Export and playback
 

@@ -28,6 +28,14 @@
 #cropRow {
     margin-top: 6px;
 }
+#languageControl {
+    margin-left: auto;
+    max-width: 100%;
+}
+#language {
+    min-width: 110px;
+    max-width: 100%;
+}
 #alignmentControls {
     margin-top: 8px;
 }

@@ -3,6 +3,8 @@ import type { AtlasLayout, SliceRect, GridBoundary } from './slice-grid';
 import type { FrameAnchor, RenderSlice } from './slice-alignment';
 
 /** Translation is normalized to the fixed preview size, so resizing the panel preserves the view. */
+import { t } from './i18n';
+
 export interface OverviewView {
     zoom: number;
     offsetX: number;
@@ -166,7 +168,7 @@ export function drawOverlap(canvas: HTMLCanvasElement, area: HTMLElement, image:
     rects: readonly RenderSlice[], opacity: number): string {
     const context = prepareCanvas(canvas, area);
     if (rects.length === 0) {
-        return '0 帧 · 暂无切片';
+        return t('overlap_no_slices');
     }
     let minWidth = Infinity;
     let minHeight = Infinity;
@@ -180,7 +182,8 @@ export function drawOverlap(canvas: HTMLCanvasElement, area: HTMLElement, image:
     }
     const widthInfo = minWidth === maxWidth ? String(maxWidth) : `${minWidth}–${maxWidth}`;
     const heightInfo = minHeight === maxHeight ? String(maxHeight) : `${minHeight}–${maxHeight}`;
-    const info = `${rects.length} 帧 · ${widthInfo} × ${heightInfo} px · ${rects[0].source ? '按选点对齐' : '中心对齐'}`;
+    const info = t('overlap_info', { count: rects.length, width: widthInfo, height: heightInfo,
+        alignment: t(rects[0].source ? 'alignment_picked' : 'alignment_centered') });
     if (!context || image.naturalWidth < 1 || image.naturalHeight < 1 || maxWidth < 1 || maxHeight < 1) {
         return info;
     }
@@ -201,9 +204,10 @@ export function drawFrame(canvas: HTMLCanvasElement, area: HTMLElement, image: H
     const context = prepareCanvas(canvas, area);
     const rect = rects[index];
     if (!rect) {
-        return '0 帧 · 拖入图片后播放';
+        return t('playback_empty');
     }
-    const info = `${index + 1} / ${rects.length} 帧 · 第 ${rect.row + 1} 行第 ${rect.col + 1} 列 · ${rect.width} × ${rect.height} px`;
+    const info = t('playback_info', { index: index + 1, total: rects.length, row: rect.row + 1,
+        column: rect.col + 1, width: rect.width, height: rect.height });
     let maxWidth = 0;
     let maxHeight = 0;
     for (const frame of rects) {

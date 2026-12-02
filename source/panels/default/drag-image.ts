@@ -1,4 +1,5 @@
 import { extname } from 'path';
+import { LocalizedError } from './i18n';
 
 export interface DragInfo {
     value?: string;
@@ -23,7 +24,7 @@ export async function resolveImagePath(
         item.extends?.some(type => imageTypes.includes(type))
     ));
     if (!entry?.value) {
-        throw new Error('请拖入 PNG 或 JPG 图片，也可以拖入图片下的 Texture 或 SpriteFrame。');
+        throw new LocalizedError('error_image_type');
     }
 
     const values = [entry.value];
@@ -36,5 +37,5 @@ export async function resolveImagePath(
             return file;
         }
     }
-    throw new Error('找不到资源对应的 PNG 或 JPG 原图，请拖入图片源资源。');
+    throw new LocalizedError('error_image_source');
 }
