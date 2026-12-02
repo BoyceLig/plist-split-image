@@ -8,6 +8,18 @@ function escapeXml(value: string): string {
         .replace(/'/g, '&apos;');
 }
 
+/**
+ * Round every coordinate to an integer before serializing.
+ * Cocos Creator's image trim / thumbnail pipeline rejects floating-point
+ * textureRect and spriteSize values with
+ * "Expected integer for width/left but received ...". We are the authoring
+ * tool, so we guarantee that every pixel-boundary coordinate written into
+ * the plist is a whole integer.
+ */
+function i(value: number): number {
+    return Math.round(value);
+}
+
 export function createPlist(name: string, texture: string, width: number, height: number, rects: readonly SliceRect[]): string {
     const escapedName = escapeXml(name);
     const escapedTexture = escapeXml(texture);
@@ -20,6 +32,10 @@ export function createPlist(name: string, texture: string, width: number, height
         '        <dict>',
     ];
     for (const rect of rects) {
+        const x = i(rect.x);
+        const y = i(rect.y);
+        const w = i(rect.width);
+        const h = i(rect.height);
         lines.push(
             `            <key>${escapedName}_${rect.row}_${rect.col}.png</key>`,
             '            <dict>',
@@ -30,11 +46,11 @@ export function createPlist(name: string, texture: string, width: number, height
             '                <key>textureRotated</key>',
             '                <false/>',
             '                <key>spriteSize</key>',
-            `                <string>{${rect.width},${rect.height}}</string>`,
+            `                <string>{${w},${h}}</string>`,
             '                <key>spriteSourceSize</key>',
-            `                <string>{${rect.width},${rect.height}}</string>`,
+            `                <string>{${w},${h}}</string>`,
             '                <key>textureRect</key>',
-            `                <string>{{${rect.x},${rect.y}},{${rect.width},${rect.height}}}</string>`,
+            `                <string>{{${x},${y}},{${w},${h}}}</string>`,
             '            </dict>',
         );
     }
@@ -49,7 +65,7 @@ export function createPlist(name: string, texture: string, width: number, height
         '            <key>textureFileName</key>',
         `            <string>${escapedTexture}</string>`,
         '            <key>size</key>',
-        `            <string>{${width},${height}}</string>`,
+        `            <string>{${i(width)},${i(height)}}</string>`,
         '            <key>smartupdate</key>',
         '            <string>$TexturePacker:SmartUpdate$</string>',
         '        </dict>',

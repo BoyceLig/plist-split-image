@@ -154,8 +154,8 @@ export function computeAlignment(rects: readonly SliceRect[], anchors: readonly 
             const content = bounds ? bounds[index] : { x: 0, y: 0, width: rect.width, height: rect.height };
             return {
                 row: rect.row, col: rect.col,
-                x: rect.col * frameWidth, y: rect.row * frameHeight,
-                width: frameWidth, height: frameHeight,
+                x: Math.round(rect.col * frameWidth), y: Math.round(rect.row * frameHeight),
+                width: Math.round(frameWidth), height: Math.round(frameHeight),
                 source: content ? {
                     row: rect.row, col: rect.col, x: rect.x + content.x, y: rect.y + content.y,
                     width: content.width, height: content.height,
